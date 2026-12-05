@@ -38,7 +38,7 @@ export function getCurrentUser() {
 export function authenticate(mode, credentials) {
   return request(`/api/auth/${mode}`, {     //mode == register or login   based on that backend logic works 
     method: 'POST',
-    body: JSON.stringify(credentials),
+    body: JSON.stringify(credentials),  //convert a js object into JSON 
   })
 }
 
@@ -60,6 +60,15 @@ export function getLeads(filters = {}) {
 // Fetch only scheduled, active reminders for the currently authenticated user.
 export function getFollowUps() {
   return request('/api/leads/follow-ups')
+}
+
+export function getAnalytics(periods) {
+  const params = new URLSearchParams()
+  for (const [periodName, range] of Object.entries(periods)) {
+    params.set(`${periodName}Start`, range.start)
+    params.set(`${periodName}End`, range.end)
+  }
+  return request(`/api/analytics?${params.toString()}`)
 }
 
 export function getLead(id) {

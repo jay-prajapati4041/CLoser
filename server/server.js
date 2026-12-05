@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import authRouter, { allowedOrigins, normalizeOrigin } from "./routes/auth.js";
 import leadsRouter from "./routes/leads.js";
+import analyticsRouter from "./routes/analytics.js";
 
 const app = express();
 
@@ -60,6 +61,7 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.use("/api/auth", authRouter);
+app.use("/api/analytics", analyticsRouter);
 app.use("/api/leads", leadsRouter);
 
 app.use((error, _req, res, _next) => {

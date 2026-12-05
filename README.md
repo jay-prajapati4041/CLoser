@@ -17,6 +17,8 @@ Closer is a full-stack lead and follow-up tracker. It provides private account w
 - Filter by status or city and sort by follow-up date or creation date
 - Track overdue, due-today, and upcoming follow-ups
 - Mark a lead as contacted or reschedule its next follow-up
+- Review weekly sales performance, pipeline counts, and city wins
+- Forecast expected outcomes using recorded stage conversions and labeled fallback estimates
 - Import leads from CSV and export the current filtered list
 - Keep lead records isolated to the signed-in account
 
@@ -31,6 +33,15 @@ Closer is a full-stack lead and follow-up tracker. It provides private account w
 | `city` | Optional; up to 100 characters |
 | `status` | `New`, `Contacted`, `Meeting`, `Won`, or `Lost` |
 | `nextFollowUpDate` | Optional date in `YYYY-MM-DD` format |
+| `statusHistory` | Automatically recorded status transitions; not editable through lead forms |
+
+## Sales analytics
+
+The Analytics view compares last week with the week before and this week with last week. Weeks run Monday through Sunday in the viewer's local timezone. It shows Won/Lost transitions, closed totals and rates, the active New/Contacted/Meeting pipeline, and cities with the most currently Won leads.
+
+The next-week forecast scores active pipeline leads from historical stage outcomes. For each stage, the observed Won/(Won + Lost) ratio is used when tracked closed outcomes exist; otherwise the initial baseline is New 10%, Contacted 25%, and Meeting 60%. Expected Won/Lost are the sum of lead-level probabilities. This estimates conversion potential from the current pipeline, not the exact date a deal will close.
+
+Status history begins when this tracking version is deployed. Existing lead statuses are not backdated, so historical weekly counts and conversion rates will build from real status changes going forward. Baseline estimates are labeled until a stage has recorded outcomes.
 
 ## Prerequisites
 
@@ -134,7 +145,13 @@ Authentication state is stored in the `closer_session` HttpOnly cookie. Session 
 | `POST` | `/api/leads/import` | Import CSV text |
 | `GET` | `/api/leads/export.csv` | Download leads as CSV |
 
-List requests accept `search`, `status`, `city`, and `sort` query parameters. Sort values are `followUpAsc`, `followUpDesc`, `newest`, and `oldest`.
+List requests accept `search`, `status`, `city`, and `sort` query parameters. Sort values are `followUpAsc`, `followUpDesc`, `newest`, and `oldest`. The analytics endpoint accepts the four consecutive browser-local week ranges as ISO date-time query parameters.
+
+### Analytics
+
+| Method | Route | Description |
+|---|---|---|
+| `GET` | `/api/analytics` | Return owner-scoped weekly metrics, pipeline counts, city wins, and forecast |
 
 ## Tests
 
@@ -145,7 +162,7 @@ cd server
 npm test
 ```
 
-The server test suite mocks the database and verifies lead CRUD behavior and user ownership isolation without a live MongoDB instance.
+The server test suite mocks the database and verifies lead CRUD behavior, user ownership isolation, status history, weekly metrics, and forecast calculations without a live MongoDB instance.
 
 Run the client tests:
 
@@ -154,7 +171,7 @@ cd client
 npm test
 ```
 
-The client test suite verifies local-calendar follow-up classification and terminal lead statuses.
+The client test suite verifies local-calendar follow-up classification, terminal lead statuses, and Monday-based analytics week boundaries.
 
 ## Production build
 

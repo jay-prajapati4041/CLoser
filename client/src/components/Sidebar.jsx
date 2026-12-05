@@ -28,6 +28,9 @@ export default function Sidebar({
           <button className={`workspace-nav-link${activeView === 'overview' ? ' active' : ''}`} type="button" onClick={() => setActiveView('overview')} aria-current={activeView === 'overview' ? 'page' : undefined}>
             <Icon className="nav-icon" name="overview" /> Overview
           </button>
+          <button className={`workspace-nav-link${activeView === 'analytics' ? ' active' : ''}`} type="button" onClick={() => setActiveView('analytics')} aria-current={activeView === 'analytics' ? 'page' : undefined}>
+            <Icon className="nav-icon" name="pipeline" /> Analytics
+          </button>
           <button className={`workspace-nav-link${activeView === 'follow-ups' ? ' active' : ''}`} type="button" onClick={() => setActiveView('follow-ups')} aria-current={activeView === 'follow-ups' ? 'page' : undefined}>
             <Icon className="nav-icon" name="followUp" /> Follow-ups
             <span className="nav-count">{followUpCount}</span>

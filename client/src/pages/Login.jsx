@@ -4,7 +4,7 @@ import BrandPanel from '../components/BrandPanel.jsx'
 export default function Login({ onAuthenticated, loading, connectionError, onRetry }) {
   return (
     <main className="shell auth-shell">
-      <BrandPanel />
+        <BrandPanel />
       <section className="form-panel" aria-live="polite">
         <div className="form-topline">
           <span className="secure-label"><span className="lock-icon" aria-hidden="true" /> Secure sign in</span>

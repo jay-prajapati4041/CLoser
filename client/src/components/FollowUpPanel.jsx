@@ -31,7 +31,7 @@ export default function FollowUpPanel({
 
   for (const lead of leads) {
     const category = getFollowUpCategory(lead, now)
-    if (category) groupedLeads[category].push(lead)
+    if (category) groupedLeads[category].push(lead)           //category - lead data 
   }
 
   const totalCount = Object.values(groupedLeads).reduce((total, items) => total + items.length, 0)
@@ -85,7 +85,8 @@ export default function FollowUpPanel({
                         >
                           {actionId === lead.id ? 'Updating…' : 'Mark contacted'}
                         </button>
-                        <button type="button" className="follow-up-reschedule" onClick={() => onReschedule(lead)}>
+                        <button type="button" className="follow-up-reschedule" onClick={() => onReschedule(lead)}>   
+                          {/* click on this button and open the view of FOrm of lead    onReschedules set the leadform data in dashboard and pass the lead all data to dashboartd */}
                           Reschedule
                         </button>
                       </div>

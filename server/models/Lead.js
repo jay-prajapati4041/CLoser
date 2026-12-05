@@ -1,6 +1,25 @@
 // Lead model holds company details and requires an owner for data isolation.
 import mongoose from "mongoose";
 
+const statusHistorySchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ["New", "Contacted", "Meeting", "Won", "Lost"],
+      required: true,
+    },
+    changedAt: {
+      type: Date,
+      required: true,
+    },
+    isInitial: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  { _id: false }
+);
+
 const leadSchema = new mongoose.Schema(
   {
     company: {
@@ -35,6 +54,10 @@ const leadSchema = new mongoose.Schema(
       enum: ["New", "Contacted", "Meeting", "Won", "Lost"],
       default: "New",
       required: true,
+    },
+    statusHistory: {
+      type: [statusHistorySchema],
+      default: undefined,
     },
     nextFollowUpDate: {
       type: Date,

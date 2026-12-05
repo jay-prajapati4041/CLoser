@@ -24,7 +24,7 @@ export default function AuthForm({ onAuthenticated }) {
     setErrorMessage('')
     setIsSubmitting(true)
     try {
-      await onAuthenticated(mode, credentials)
+      await onAuthenticated(mode, credentials)     // calling the api 
     } catch (error) {
       setErrorMessage(error.message)
     } finally {

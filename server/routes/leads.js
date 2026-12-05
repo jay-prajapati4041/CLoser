@@ -246,7 +246,11 @@ router.post(
       }
 
       try {
-        const lead = await Lead.create({ ...values, owner: req.user._id });
+        const lead = await Lead.create({
+          ...values,
+          owner: req.user._id,
+          statusHistory: [{ status: values.status, changedAt: new Date(), isInitial: true }],
+        });
         seen.add(duplicateKey);
         successful.push(serializeLead(lead));
       } catch {
@@ -316,7 +320,11 @@ router.post("/", requireAuth, async (req, res) => {
   const { values, error } = validateLeadInput(req.body, { creating: true });
   if (error) return res.status(400).json({ error });
 
-  const lead = await Lead.create({ ...values, owner: req.user._id });
+  const lead = await Lead.create({
+    ...values,
+    owner: req.user._id,
+    statusHistory: [{ status: values.status, changedAt: new Date(), isInitial: true }],
+  });
   return res.status(201).json({ lead: serializeLead(lead) });
 });
 
@@ -340,12 +348,41 @@ router.patch("/:id", requireAuth, async (req, res) => {
   const { values, error } = validateLeadInput(req.body);
   if (error) return res.status(400).json({ error });
 
+  const currentLead = await Lead.findOne({ _id: req.params.id, owner: req.user._id });
+  if (!currentLead) return res.status(404).json({ error: "Lead not found." });
+
+  const update = { $set: values };
+  const statusChanged = values.status && values.status !== currentLead.status;
+  const filter = { _id: req.params.id, owner: req.user._id };
+  if (statusChanged) {
+    filter.status = currentLead.status;
+    const now = new Date();
+    const history = (currentLead.statusHistory || []).map((event) => (
+      typeof event.toObject === "function" ? event.toObject() : event
+    ));
+    const hasCurrentStatus = history.length
+      && history[history.length - 1].status === currentLead.status;
+    update.$set.statusHistory = [
+      ...history,
+      ...(!hasCurrentStatus
+        ? [{ status: currentLead.status, changedAt: now, isInitial: true }]
+        : []),
+      { status: values.status, changedAt: now, isInitial: false },
+    ];
+  }
+
   const lead = await Lead.findOneAndUpdate(
-    { _id: req.params.id, owner: req.user._id },
-    { $set: values },
+    filter,
+    update,
     { new: true, runValidators: true }
   );
-  if (!lead) return res.status(404).json({ error: "Lead not found." });
+  if (!lead) {
+    return res.status(statusChanged ? 409 : 404).json({
+      error: statusChanged
+        ? "This lead changed while you were updating it. Reload and try again."
+        : "Lead not found.",
+    });
+  }
   return res.json({ lead: serializeLead(lead) });
 });
 

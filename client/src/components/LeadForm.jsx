@@ -3,6 +3,20 @@ import { useEffect, useRef, useState } from 'react'
 const STATUSES = ['New', 'Contacted', 'Meeting', 'Won', 'Lost']
 
 // LeadForm collects the company and contact fields for creating or editing a lead.
+
+
+
+
+
+
+
+
+
+
+//  this componet is used for both add a lead and also for the edit the lead 
+
+
+//  if lead exits then it set the default value  from lead 
 export default function LeadForm({ lead, onSave, onClose }) {
   const dialogRef = useRef(null)
   const [errorMessage, setErrorMessage] = useState('')

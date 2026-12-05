@@ -47,7 +47,9 @@ function isSameId(first, second) {
 }
 
 function matchesRecord(record, query) {
-  return isSameId(record._id, query._id) && isSameId(record.owner, query.owner);
+  return isSameId(record._id, query._id)
+    && isSameId(record.owner, query.owner)
+    && (typeof query.status !== "string" || record.status === query.status);
 }
 
 async function request(path, { user, method = "GET", body } = {}) {
@@ -76,9 +78,11 @@ before(async () => {
     records.push(lead);
     return lead;
   };
-  Lead.find = (query) => ({
-    sort: async (sortFields) => records
+  Lead.find = (query) => {
+    const matchesOwner = records
       .filter((record) => isSameId(record.owner, query.owner))
+    const queryResult = {
+      sort: async (sortFields) => matchesOwner
       .filter((record) => !query.status?.$nin || !query.status.$nin.includes(record.status))
       .filter((record) => typeof query.status === "string" ? record.status === query.status : true)
       .filter((record) => !query.nextFollowUpDate || record.nextFollowUpDate != null)
@@ -99,7 +103,10 @@ before(async () => {
         const secondValue = field.endsWith("At") ? second[field]?.getTime() || 0 : new Date(second[field] || 0).getTime();
         return (firstValue - secondValue) * direction;
       }),
-  });
+      then: (resolve, reject) => Promise.resolve(matchesOwner).then(resolve, reject),
+    };
+    return queryResult;
+  };
   Lead.findOne = async (query) => records.find((record) => matchesRecord(record, query)) || null;
   Lead.findOneAndUpdate = async (query, update) => {
     const lead = records.find((record) => matchesRecord(record, query));
@@ -159,6 +166,7 @@ test("lead CRUD validates input and isolates records by owner", async () => {
   assert.equal(typeof created.body.lead._id, "string");
   assert.equal(created.body.lead.id, created.body.lead._id);
   assert.equal(created.body.lead.owner.toString(), users.alice._id.toString());
+  assert.equal(created.body.lead.statusHistory[0].isInitial, true);
   const leadId = created.body.lead._id;
 
   const ownDetails = await request(`/api/leads/${leadId}`, { user: "alice" });
@@ -241,6 +249,76 @@ test("lead CRUD validates input and isolates records by owner", async () => {
   assert.equal(followUps.status, 200);
   assert.deepEqual(followUps.body.leads.map((lead) => lead.company), ["ABC Technologies", "Northwind"]);
 
+  records.push(
+    {
+      _id: new mongoose.Types.ObjectId(),
+      owner: users.alice._id,
+      company: "Analytics Won",
+      city: "London",
+      status: "Won",
+      statusHistory: [
+        { status: "New", changedAt: new Date("2026-11-20T00:00:00.000Z"), isInitial: true },
+        { status: "Won", changedAt: new Date("2026-11-24T00:00:00.000Z"), isInitial: false },
+      ],
+    },
+    {
+      _id: new mongoose.Types.ObjectId(),
+      owner: users.alice._id,
+      company: "Analytics Lost",
+      status: "Lost",
+      statusHistory: [
+        { status: "Meeting", changedAt: new Date("2026-11-20T00:00:00.000Z"), isInitial: true },
+        { status: "Lost", changedAt: new Date("2026-12-01T00:00:00.000Z"), isInitial: false },
+      ],
+    },
+    {
+      _id: new mongoose.Types.ObjectId(),
+      owner: users.bob._id,
+      company: "Private Win",
+      status: "Won",
+      statusHistory: [
+        { status: "New", changedAt: new Date("2026-11-20T00:00:00.000Z"), isInitial: true },
+        { status: "Won", changedAt: new Date("2026-11-24T00:00:00.000Z"), isInitial: false },
+      ],
+    }
+  );
+  const analyticsQuery = new URLSearchParams({
+    beforePreviousStart: "2026-11-16T00:00:00.000Z",
+    beforePreviousEnd: "2026-11-23T00:00:00.000Z",
+    previousStart: "2026-11-23T00:00:00.000Z",
+    previousEnd: "2026-11-30T00:00:00.000Z",
+    currentStart: "2026-11-30T00:00:00.000Z",
+    currentEnd: "2026-12-07T00:00:00.000Z",
+    nextStart: "2026-12-07T00:00:00.000Z",
+    nextEnd: "2026-12-14T00:00:00.000Z",
+  });
+  const analytics = await request(`/api/analytics?${analyticsQuery}`, { user: "alice" });
+  assert.equal(analytics.status, 200);
+  assert.equal(analytics.body.weeks.previous.won, 1);
+  assert.equal(analytics.body.weeks.current.lost, 1);
+  assert.equal(analytics.body.cityWins[0].city, "London");
+
+  const legacyLeadId = new mongoose.Types.ObjectId();
+  records.push({
+    _id: legacyLeadId,
+    owner: users.alice._id,
+    company: "Legacy Lead",
+    status: "Contacted",
+  });
+  const legacyUpdate = await request(`/api/leads/${legacyLeadId}`, {
+    user: "alice",
+    method: "PATCH",
+    body: { status: "Won" },
+  });
+  assert.equal(legacyUpdate.status, 200);
+  assert.deepEqual(
+    legacyUpdate.body.lead.statusHistory.map(({ status, isInitial }) => ({ status, isInitial })),
+    [
+      { status: "Contacted", isInitial: true },
+      { status: "Won", isInitial: false },
+    ]
+  );
+
   const updated = await request(`/api/leads/${leadId}`, {
     user: "alice",
     method: "PATCH",
@@ -249,6 +327,8 @@ test("lead CRUD validates input and isolates records by owner", async () => {
   assert.equal(updated.status, 200);
   assert.equal(updated.body.lead.company, "Northwind Labs");
   assert.equal(updated.body.lead.status, "Meeting");
+  assert.equal(updated.body.lead.statusHistory.at(-1).status, "Meeting");
+  assert.equal(updated.body.lead.statusHistory.at(-1).isInitial, false);
 
   const invalidUpdate = await request(`/api/leads/${leadId}`, {
     user: "alice",

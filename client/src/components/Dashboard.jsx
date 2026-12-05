@@ -1,10 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { leadService } from '../services/leadService.js'
+import { getAnalyticsPeriods } from '../utils/analytics.js'
+
+  // lead service contains this all below 
+// list: getLeads,
+  // followUps: getFollowUps,
+  // get: getLead,
+  // create: createLead,
+  // update: updateLead,
+  // remove: deleteLead,
+  // importCsv: importLeads,
+  // exportCsv: exportLeads,
+
+
+
 import { getFollowUpCategory } from '../utils/followUps.js'
 import FollowUpPanel from './FollowUpPanel.jsx'
 import LeadDetails from './LeadDetails.jsx'
 import LeadForm from './LeadForm.jsx'
 import DashboardStats from './DashboardStats.jsx'
+import AnalyticsPanel from './AnalyticsPanel.jsx'
 import FilterPanel from './FilterPanel.jsx'
 import LeadTable from './LeadTable.jsx'
 import Navbar from './Navbar.jsx'
@@ -17,6 +32,10 @@ import { downloadCsvBlob } from '../utils/csvUtils.js'
 // Dashboard owns the full-screen workspace, reminders, lead list, and account actions.
 export default function Dashboard({ user, onLogout, logoutError }) {
   const [leads, setLeads] = useState([])
+  const [analyticsData, setAnalyticsData] = useState(null)
+  const [analyticsPeriods, setAnalyticsPeriods] = useState(() => getAnalyticsPeriods())
+  const [isAnalyticsLoading, setIsAnalyticsLoading] = useState(false)
+  const [analyticsError, setAnalyticsError] = useState('')
   const [followUps, setFollowUps] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [isFollowUpsLoading, setIsFollowUpsLoading] = useState(true)
@@ -41,7 +60,26 @@ export default function Dashboard({ user, onLogout, logoutError }) {
   const csvInputRef = useRef(null)
   const name = user.name || user.email.split('@')[0]
 
-  const loadLeads = useCallback(async (filters = {}) => {
+  const loadAnalytics = useCallback(async () => {
+    const periods = getAnalyticsPeriods()
+    setAnalyticsPeriods(periods)
+    setIsAnalyticsLoading(true)
+    setAnalyticsError('')
+    try {
+      setAnalyticsData(await leadService.analytics(periods))
+    } catch (error) {
+      setAnalyticsError(error.message)
+    } finally {
+      setIsAnalyticsLoading(false)
+    }
+  }, [])
+
+  const analyticsWeekKey = getAnalyticsPeriods(now).current.start
+  useEffect(() => {
+    if (activeView === 'analytics') loadAnalytics()
+  }, [activeView, analyticsWeekKey, loadAnalytics])
+
+  const loadLeads = useCallback(async (filters = {}) => {   //usecall use for prevent from recreate or recompute the complex task again and again 
     setIsLoading(true)
     setLoadError('')
     try {
@@ -61,7 +99,7 @@ export default function Dashboard({ user, onLogout, logoutError }) {
         result.leads
           .map((lead) => lead.city?.trim())
           .filter(Boolean)
-      )].sort((first, second) => first.localeCompare(second))
+      )].sort((first, second) => first.localeCompare(second))                 // load city as a sort as newest and after it trim and sort and then set it  in  city-option 
       setCityOptions(cities)
     } catch {
       setCityOptions([])
@@ -72,50 +110,63 @@ export default function Dashboard({ user, onLogout, logoutError }) {
     setIsFollowUpsLoading(true)
     setFollowUpsError('')
     try {
-      const result = await leadService.followUps()
+      const result = await leadService.followUps()                  // get a all follow ups data from database
       setFollowUps(result.leads)
     } catch (error) {
-      setFollowUpsError(error.message)
+      setFollowUpsError(error.message)                           //for error
     } finally {
-      setIsFollowUpsLoading(false)
+      setIsFollowUpsLoading(false)                                 //at the end loading false when we finish the fetch follow ups from database
     }
   }, [])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       loadLeads({ search, status: statusFilter, city: cityFilter, sort: sortFilter })
-    }, search ? 250 : 0)
+    }, search ? 250 : 0)                         // set Time out use for call the api after 250 ms so it does not call multiple api call at the same time it wait for 250 ms 
     return () => window.clearTimeout(timer)
-  }, [cityFilter, loadLeads, search, sortFilter, statusFilter])
+  }, [cityFilter, loadLeads, search, sortFilter, statusFilter])                               //
 
   useEffect(() => {
-    loadFollowUps()
+    loadFollowUps()                 //load a FOllow ups  on loading of a site and reload on if follow up change 
   }, [loadFollowUps])
 
   useEffect(() => {
-    loadCityOptions()
+    loadCityOptions()              //load a city optoin on loading of a site and reload on loafcity options
   }, [loadCityOptions])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000)
+
+    // It updates the current date and time every 60 seconds.
+
+// 60_000 means 60,000 milliseconds, or one minute.
+
+// This helps keep follow-up categories updated without refreshing the entire page.
     return () => window.clearInterval(timer)
   }, [])
 
   function syncFollowUp(lead) {
+
+
+    // It keeps the follow-up list synchronized when a lead is created or updated.
+
     const isActive = lead.nextFollowUpDate && lead.status !== 'Won' && lead.status !== 'Lost'
     setFollowUps((current) => [
       ...(isActive ? [lead] : []),
-      ...current.filter((item) => item.id !== lead.id),
+      ...current.filter((item) => item.id !== lead.id),  //remove old data beacuase of date change or created so remove old data 
     ])
-  }
+    }
 
+
+    // crud operation 
   async function handleSaveLead(data) {
-    const result = leadForm?.id
+    const result = leadForm?.id                    //if id is exits then it update or if not exist then create that  
       ? await leadService.update(leadForm.id, data)
       : await leadService.create(data)
     syncFollowUp(result.lead)
     await loadLeads({ search, status: statusFilter, city: cityFilter, sort: sortFilter })
     await loadCityOptions()
+    if (activeView === 'analytics') await loadAnalytics()
     setLeadForm(null)
     setActionError('')
   }
@@ -125,6 +176,7 @@ export default function Dashboard({ user, onLogout, logoutError }) {
     setFollowUps((current) => current.filter((item) => item.id !== lead.id))
     await loadLeads({ search, status: statusFilter, city: cityFilter, sort: sortFilter })
     await loadCityOptions()
+    if (activeView === 'analytics') await loadAnalytics()
     setViewingLeadId(null)
     setActionError('')
   }
@@ -164,6 +216,7 @@ export default function Dashboard({ user, onLogout, logoutError }) {
       setCsvMessage(`Imported ${result.imported} lead${result.imported === 1 ? '' : 's'}; ${result.failed} failed.`)
       await loadLeads({ search, status: statusFilter, city: cityFilter, sort: sortFilter })
       await loadCityOptions()
+      if (activeView === 'analytics') await loadAnalytics()
     } catch (error) {
       setCsvError(error.message)
     } finally {
@@ -208,20 +261,27 @@ export default function Dashboard({ user, onLogout, logoutError }) {
     ? 'Follow-ups'
     : activeView === 'leads'
       ? 'All leads'
-      : 'Overview'
+      : activeView === 'analytics'
+        ? 'Analytics'
+        : 'Overview'
   const pageTitle = activeView === 'follow-ups'
     ? 'Follow-ups'
     : activeView === 'leads'
       ? 'All leads'
-      : `${greeting}, ${name.split(' ')[0]}`
+      : activeView === 'analytics'
+        ? 'Sales analytics'
+        : `${greeting}, ${name.split(' ')[0]}`
   const pageDescription = activeView === 'follow-ups'
     ? 'Stay on top of today’s calls and the next steps ahead.'
     : activeView === 'leads'
       ? 'Browse and manage every company in your workspace.'
-      : 'Here’s what’s happening with your customer relationships.'
+      : activeView === 'analytics'
+        ? 'Understand recent outcomes, pipeline health, and data-based projections.'
+        : 'Here’s what’s happening with your customer relationships.'
   const showOverview = activeView === 'overview'
   const showFollowUps = activeView === 'overview' || activeView === 'follow-ups'
   const showLeads = activeView === 'overview' || activeView === 'leads'
+  const showAnalytics = activeView === 'analytics'
   const hasLeadFilters = Boolean(search || statusFilter || cityFilter || sortFilter !== 'newest')
   const clearLeadFilters = () => {
     setSearch('')
@@ -267,6 +327,16 @@ export default function Dashboard({ user, onLogout, logoutError }) {
               activeLeadCount={activeLeadCount}
               dueToday={followUpCounts.today}
               overdue={followUpCounts.overdue}
+            />
+          )}
+
+          {showAnalytics && (
+            <AnalyticsPanel
+              data={analyticsData}
+              periods={analyticsPeriods}
+              isLoading={isAnalyticsLoading}
+              error={analyticsError}
+              onRetry={loadAnalytics}
             />
           )}
 
@@ -348,7 +418,7 @@ export default function Dashboard({ user, onLogout, logoutError }) {
                 ) : (
                   <button className="text-button" type="button" onClick={() => setLeadForm({ mode: 'create' })}>
                     Add your first lead <span aria-hidden="true">↗</span>
-                  </button>
+                  </button> 
                 )}
               </div>
             ) : (
@@ -365,7 +435,7 @@ export default function Dashboard({ user, onLogout, logoutError }) {
 
       {leadForm && (
         <LeadForm
-          key={leadForm.id || 'new-lead'}
+          key={leadForm.id || 'new-lead'}                    //this is for both add and also for update 
           lead={leadForm.id ? leadForm : null}
           onSave={handleSaveLead}
           onClose={() => setLeadForm(null)}
