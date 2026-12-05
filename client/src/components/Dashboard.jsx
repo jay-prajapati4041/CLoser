@@ -33,7 +33,6 @@ import { downloadCsvBlob } from '../utils/csvUtils.js'
 export default function Dashboard({ user, onLogout, logoutError }) {
   const [leads, setLeads] = useState([])
   const [analyticsData, setAnalyticsData] = useState(null)
-  const [analyticsPeriods, setAnalyticsPeriods] = useState(() => getAnalyticsPeriods())
   const [isAnalyticsLoading, setIsAnalyticsLoading] = useState(false)
   const [analyticsError, setAnalyticsError] = useState('')
   const [followUps, setFollowUps] = useState([])
@@ -62,7 +61,6 @@ export default function Dashboard({ user, onLogout, logoutError }) {
 
   const loadAnalytics = useCallback(async () => {
     const periods = getAnalyticsPeriods()
-    setAnalyticsPeriods(periods)
     setIsAnalyticsLoading(true)
     setAnalyticsError('')
     try {
@@ -333,7 +331,6 @@ export default function Dashboard({ user, onLogout, logoutError }) {
           {showAnalytics && (
             <AnalyticsPanel
               data={analyticsData}
-              periods={analyticsPeriods}
               isLoading={isAnalyticsLoading}
               error={analyticsError}
               onRetry={loadAnalytics}

@@ -12,37 +12,6 @@ function formatExpected(value) {
   return String(Number(value.toFixed(2)))
 }
 
-function formatWeekRange(start, end) {
-  const firstDay = new Date(start)
-  const lastDay = new Date(new Date(end).getTime() - 1)
-  const options = { month: 'short', day: 'numeric' }
-  return `${firstDay.toLocaleDateString(undefined, options)} – ${lastDay.toLocaleDateString(undefined, options)}`
-}
-
-function WeekMetrics({ title, period, metrics, comparison, comparisonWeek, comparisonLabel }) {
-  return (
-    <article className="analytics-week-card">
-      <header className="analytics-card-heading">
-        <div>
-          <h2>{title}</h2>
-          <p>{formatWeekRange(period.start, period.end)}</p>
-        </div>
-        <span className="analytics-closed-count">{metrics.totalClosed} closed</span>
-      </header>
-      <div className="analytics-metric-list">
-        <div><span>Won</span><strong>{metrics.won}</strong></div>
-        <div><span>Lost</span><strong>{metrics.lost}</strong></div>
-        <div><span>Total closed</span><strong>{metrics.totalClosed}</strong></div>
-        <div><span>Win rate</span><strong>{formatPercent(metrics.winRate)}</strong></div>
-        <div><span>Loss rate</span><strong>{formatPercent(metrics.lossRate)}</strong></div>
-      </div>
-      <p className="analytics-comparison">
-        Compared with {comparisonLabel} (Won {comparisonWeek.won}, Lost {comparisonWeek.lost}): Won {formatDelta(comparison.wonDelta)}, Lost {formatDelta(comparison.lostDelta)}, win rate {formatDelta(comparison.winRateDelta, ' pp')}.
-      </p>
-    </article>
-  )
-}
-
 function LeadOdds({ lead }) {
   const confidence = lead.winProbability >= 60
     ? 'High probability'
@@ -68,15 +37,11 @@ function LeadOdds({ lead }) {
 
 function WeeklyOutcomesChart({ data }) {
   const series = [
-    { label: 'Week before last', metrics: data.weeks.beforePrevious },
     { label: 'Last week', metrics: data.weeks.previous },
-    { label: 'This week', metrics: data.weeks.current },
+    { label: 'This week so far', metrics: data.weeks.current },
     {
-      label: 'Next week forecast',
-      metrics: {
-        won: data.forecast.expectedWon,
-        lost: data.forecast.expectedLost,
-      },
+      label: 'Next week trend',
+      metrics: data.trendProjection.nextWeek,
       forecast: true,
     },
   ]
@@ -95,7 +60,7 @@ function WeeklyOutcomesChart({ data }) {
       <header className="analytics-card-heading">
         <div>
           <h2>Won and lost by week</h2>
-          <p>Closed outcomes, with the current pipeline forecast for next week</p>
+          <p>Last week, this week to date, and next week’s trend projection</p>
         </div>
         <div className="analytics-chart-legend" aria-hidden="true">
           <span><i className="analytics-chart-swatch analytics-won-swatch" />Won</span>
@@ -111,7 +76,7 @@ function WeeklyOutcomesChart({ data }) {
         >
           <title id="analytics-chart-title">Won and lost deals by week</title>
           <desc id="analytics-chart-description">
-            Weekly Won and Lost totals for the week before last, last week, and this week, followed by expected outcomes for next week.
+            Won and Lost totals for last week and this week to date, followed by a next-week projection based on the weekly trend.
           </desc>
           {ticks.map((tick) => {
             const y = chart.bottom - (tick / axisMax) * plotHeight
@@ -165,7 +130,68 @@ function WeeklyOutcomesChart({ data }) {
   )
 }
 
-export default function AnalyticsPanel({ data, periods, isLoading, error, onRetry }) {
+function WeeklyCountTable({ data }) {
+  const nextWeekTotal = data.trendProjection.nextWeek.won + data.trendProjection.nextWeek.lost
+  const columns = [
+    { title: 'Week before last', metrics: data.weeks.beforePrevious },
+    { title: 'Last week', metrics: data.weeks.previous },
+    { title: 'This week to date', metrics: data.weeks.current },
+    {
+      title: 'Next week forecast',
+      metrics: {
+        won: data.trendProjection.nextWeek.won,
+        lost: data.trendProjection.nextWeek.lost,
+        totalClosed: nextWeekTotal,
+        winRate: nextWeekTotal ? (data.trendProjection.nextWeek.won / nextWeekTotal) * 100 : null,
+        lossRate: nextWeekTotal ? (data.trendProjection.nextWeek.lost / nextWeekTotal) * 100 : null,
+      },
+    },
+  ]
+  const rows = [
+    { title: 'Won', value: (metrics) => formatExpected(metrics.won) },
+    { title: 'Lost', value: (metrics) => formatExpected(metrics.lost) },
+    { title: 'Total closed', value: (metrics) => formatExpected(metrics.totalClosed) },
+    { title: 'Win rate', value: (metrics) => formatPercent(metrics.winRate) },
+    { title: 'Loss rate', value: (metrics) => formatPercent(metrics.lossRate) },
+  ]
+  const lastWeekChange = data.comparison.previousVsBeforePrevious
+  const currentWeekChange = data.comparison.currentVsPrevious
+
+  return (
+    <section className="analytics-card analytics-week-counts">
+      <header className="analytics-card-heading">
+        <div>
+          <h2>Weekly Won/Lost outlook</h2>
+          <p>Recorded results and the next-week trend forecast</p>
+        </div>
+      </header>
+      <div className="analytics-count-table-wrap">
+        <table className="analytics-count-table">
+          <thead>
+            <tr>
+              <th scope="col">Outcome</th>
+              {columns.map((column) => <th scope="col" key={column.title}>{column.title}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.title}>
+                <th scope="row">{row.title}</th>
+                {columns.map((column) => <td key={column.title}>{row.value(column.metrics)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="analytics-comparison">
+        Last week vs week before: Won {formatDelta(lastWeekChange.wonDelta)}, Lost {formatDelta(lastWeekChange.lostDelta)}, win rate {formatDelta(lastWeekChange.winRateDelta, ' pp')}.
+        {' '}This week to date vs last week: Won {formatDelta(currentWeekChange.wonDelta)}, Lost {formatDelta(currentWeekChange.lostDelta)}, win rate {formatDelta(currentWeekChange.winRateDelta, ' pp')}.
+      </p>
+    </section>
+  )
+}
+
+export default function AnalyticsPanel({ data, isLoading, error, onRetry }) {
   if (isLoading) {
     return <div className="analytics-message" role="status">Loading sales analytics…</div>
   }
@@ -194,25 +220,7 @@ export default function AnalyticsPanel({ data, periods, isLoading, error, onRetr
   return (
     <section className="analytics-view" aria-label="Sales analytics">
       <WeeklyOutcomesChart data={data} />
-
-      <div className="analytics-week-grid">
-        <WeekMetrics
-          title="Last week"
-          period={periods.previous}
-          metrics={data.weeks.previous}
-          comparison={data.comparison.previousVsBeforePrevious}
-          comparisonWeek={data.weeks.beforePrevious}
-          comparisonLabel="the week before"
-        />
-        <WeekMetrics
-          title="This week"
-          period={periods.current}
-          metrics={data.weeks.current}
-          comparison={data.comparison.currentVsPrevious}
-          comparisonWeek={data.weeks.previous}
-          comparisonLabel="last week"
-        />
-      </div>
+      <WeeklyCountTable data={data} />
 
       <div className="analytics-secondary-grid">
         <section className="analytics-card">
@@ -243,67 +251,86 @@ export default function AnalyticsPanel({ data, periods, isLoading, error, onRetr
       <section className="analytics-forecast">
         <header className="analytics-card-heading">
           <div>
-            <span className="section-kicker">Rule-based projection</span>
+            <span className="section-kicker">Weekly trend projection</span>
             <h2>Next week forecast</h2>
-            <p>Expected outcomes from the active pipeline; this estimates conversion potential, not closing dates.</p>
+            <p>This week’s pace is projected to a full week, then its change from last week is extended to next week.</p>
           </div>
         </header>
         <div className="analytics-forecast-totals">
-          <article><span>Expected won</span><strong>{formatExpected(data.forecast.expectedWon)}</strong></article>
-          <article><span>Expected lost</span><strong>{formatExpected(data.forecast.expectedLost)}</strong></article>
-          <article><span>Active leads scored</span><strong>{data.forecast.leads.length}</strong></article>
+          <article><span>Predicted Won next week</span><strong>{formatExpected(data.trendProjection.nextWeek.won)}</strong></article>
+          <article><span>Predicted Lost next week</span><strong>{formatExpected(data.trendProjection.nextWeek.lost)}</strong></article>
+          <article>
+            <span>Projected total this week</span>
+            <strong>{formatExpected(data.trendProjection.projectedCurrentWeek.won + data.trendProjection.projectedCurrentWeek.lost)}</strong>
+          </article>
         </div>
-
-        <div className="analytics-forecast-columns">
-          <section>
-            <h3>Highest win likelihood</h3>
-            {data.forecast.leads.length ? (
-              <ol className="analytics-lead-list">
-                {data.forecast.leads.slice(0, 6).map((lead) => <LeadOdds key={lead.id} lead={lead} />)}
-              </ol>
-            ) : <p className="analytics-empty">Add an active lead to see its estimated odds.</p>}
-          </section>
-          <section>
-            <h3>At risk of loss</h3>
-            {atRisk.length ? (
-              <ol className="analytics-lead-list">
-                {atRisk.map((lead) => (
-                  <li className="analytics-lead-row" key={lead.id}>
-                    <div className="analytics-lead-copy">
-                      <strong>{lead.company}</strong>
-                      <span>{lead.status} stage · {lead.historicalOutcomes
-                        ? `Based on ${lead.historicalOutcomes} historical outcomes`
-                        : 'Starting estimate'}</span>
-                    </div>
-                    <div className="analytics-lead-score analytics-loss-score">
-                      <strong>{lead.lossProbability}%</strong><span>loss chance</span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            ) : <p className="analytics-empty">No active leads at risk.</p>}
-          </section>
-        </div>
-
-        <section className="analytics-followups">
-          <h3>Leads needing follow-up</h3>
-          {followUps.length ? (
-            <ul className="analytics-followup-list">
-              {followUps.map((lead) => (
-                <li key={lead.id}>
-                  <span><strong>{lead.company}</strong><small>{lead.status} stage</small></span>
-                  <span className={lead.followUpReason === 'Follow-up overdue' ? 'analytics-overdue' : ''}>
-                    {lead.followUpReason}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="analytics-empty">No follow-ups need attention next week.</p>}
-        </section>
 
         <p className="analytics-method-note">
-          Win odds use each stage’s recorded won/lost outcomes when available. With no recorded outcomes for a stage, the starting estimate is New 10%, Contacted 25%, and Meeting 60%. Estimates improve as status history accumulates.
+          Formula: max(0, 2 × projected current-week outcomes − last-week outcomes). Current-week pace uses at least one-seventh of a week to prevent unstable early-week division.
         </p>
+
+        <section className="analytics-pipeline-forecast">
+          <header>
+            <h3>Pipeline-based comparison</h3>
+            <p>A separate estimate based on each active lead’s stage and historical conversion data.</p>
+          </header>
+          <div className="analytics-forecast-totals">
+            <article><span>Potential Won</span><strong>{formatExpected(data.forecast.expectedWon)}</strong></article>
+            <article><span>Potential Lost</span><strong>{formatExpected(data.forecast.expectedLost)}</strong></article>
+            <article><span>Active leads scored</span><strong>{data.forecast.leads.length}</strong></article>
+          </div>
+
+          <div className="analytics-forecast-columns">
+            <section>
+              <h3>Highest win likelihood</h3>
+              {data.forecast.leads.length ? (
+                <ol className="analytics-lead-list">
+                  {data.forecast.leads.slice(0, 6).map((lead) => <LeadOdds key={lead.id} lead={lead} />)}
+                </ol>
+              ) : <p className="analytics-empty">Add an active lead to see its estimated odds.</p>}
+            </section>
+            <section>
+              <h3>At risk of loss</h3>
+              {atRisk.length ? (
+                <ol className="analytics-lead-list">
+                  {atRisk.map((lead) => (
+                    <li className="analytics-lead-row" key={lead.id}>
+                      <div className="analytics-lead-copy">
+                        <strong>{lead.company}</strong>
+                        <span>{lead.status} stage · {lead.historicalOutcomes
+                          ? `Based on ${lead.historicalOutcomes} historical outcomes`
+                          : 'Starting estimate'}</span>
+                      </div>
+                      <div className="analytics-lead-score analytics-loss-score">
+                        <strong>{lead.lossProbability}%</strong><span>loss chance</span>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              ) : <p className="analytics-empty">No active leads at risk.</p>}
+            </section>
+          </div>
+
+          <section className="analytics-followups">
+            <h3>Leads needing follow-up</h3>
+            {followUps.length ? (
+              <ul className="analytics-followup-list">
+                {followUps.map((lead) => (
+                  <li key={lead.id}>
+                    <span><strong>{lead.company}</strong><small>{lead.status} stage</small></span>
+                    <span className={lead.followUpReason === 'Follow-up overdue' ? 'analytics-overdue' : ''}>
+                      {lead.followUpReason}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="analytics-empty">No follow-ups need attention next week.</p>}
+          </section>
+
+          <p className="analytics-method-note">
+            Win odds use each stage’s recorded won/lost outcomes when available. With no recorded outcomes for a stage, the starting estimate is New 10%, Contacted 25%, and Meeting 60%. Estimates improve as status history accumulates.
+          </p>
+        </section>
       </section>
     </section>
   )

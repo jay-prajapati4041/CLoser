@@ -18,7 +18,8 @@ Closer is a full-stack lead and follow-up tracker. It provides private account w
 - Track overdue, due-today, and upcoming follow-ups
 - Mark a lead as contacted or reschedule its next follow-up
 - Review weekly sales performance, pipeline counts, and city wins
-- Forecast expected outcomes using recorded stage conversions and labeled fallback estimates
+- Project next week's Won/Lost totals from last week's results and this week's pace
+- Compare the weekly trend forecast with stage-based conversion estimates
 - Import leads from CSV and export the current filtered list
 - Keep lead records isolated to the signed-in account
 
@@ -37,9 +38,9 @@ Closer is a full-stack lead and follow-up tracker. It provides private account w
 
 ## Sales analytics
 
-The Analytics view compares last week with the week before and this week with last week. Weeks run Monday through Sunday in the viewer's local timezone. It shows Won/Lost transitions, closed totals and rates, the active New/Contacted/Meeting pipeline, and cities with the most currently Won leads.
+The Analytics view compares last week with the week before and this week-to-date with last week. Its weekly outlook table and graph compare last week, this week's recorded totals, and next week's projected Won/Lost counts. Weeks run Monday through Sunday in the viewer's local timezone. It also shows closed totals and rates, the active New/Contacted/Meeting pipeline, and cities with the most currently Won leads.
 
-The next-week forecast scores active pipeline leads from historical stage outcomes. For each stage, the observed Won/(Won + Lost) ratio is used when tracked closed outcomes exist; otherwise the initial baseline is New 10%, Contacted 25%, and Meeting 60%. Expected Won/Lost are the sum of lead-level probabilities. This estimates conversion potential from the current pipeline, not the exact date a deal will close.
+The primary next-week forecast projects this week's Won/Lost pace to a full week, then extends its change from last week: `max(0, 2 × projected current-week total − last-week total)`. At least one-seventh of a week is used as the elapsed period to limit unstable early-week projections. A separate pipeline forecast scores active leads using each stage's observed Won/(Won + Lost) ratio when available; otherwise it uses the initial New 10%, Contacted 25%, and Meeting 60% baselines. Both are estimates, not guaranteed outcomes or exact closing dates.
 
 Status history begins when this tracking version is deployed. Existing lead statuses are not backdated, so historical weekly counts and conversion rates will build from real status changes going forward. Baseline estimates are labeled until a stage has recorded outcomes.
 

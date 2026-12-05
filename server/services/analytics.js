@@ -69,6 +69,21 @@ function buildAnalytics(leads, periods, now = new Date()) {
   const beforePreviousWeek = getWeeklyMetrics(leads, periods.beforePrevious);
   const previousWeek = getWeeklyMetrics(leads, periods.previous);
   const currentWeek = getWeeklyMetrics(leads, periods.current);
+  const currentWeekDuration = periods.current.end - periods.current.start;
+  const currentWeekElapsed = now.getTime() - periods.current.start;
+  const elapsedFraction = Math.min(1, Math.max(1 / 7, currentWeekElapsed / currentWeekDuration));
+  const currentWeekPace = {
+    won: currentWeek.won / elapsedFraction,
+    lost: currentWeek.lost / elapsedFraction,
+  };
+  const projectedCurrentWeek = {
+    won: round(currentWeekPace.won),
+    lost: round(currentWeekPace.lost),
+  };
+  const predictedNextWeek = {
+    won: round(Math.max(0, currentWeekPace.won * 2 - previousWeek.won)),
+    lost: round(Math.max(0, currentWeekPace.lost * 2 - previousWeek.lost)),
+  };
   const pipeline = Object.fromEntries(PIPELINE_STAGES.map((stage) => [stage, 0]));
   for (const lead of leads) {
     if (Object.hasOwn(pipeline, lead.status)) pipeline[lead.status] += 1;
@@ -121,6 +136,11 @@ function buildAnalytics(leads, periods, now = new Date()) {
     comparison: {
       previousVsBeforePrevious: getComparison(previousWeek, beforePreviousWeek),
       currentVsPrevious: getComparison(currentWeek, previousWeek),
+    },
+    trendProjection: {
+      elapsedFraction: round(elapsedFraction, 4),
+      projectedCurrentWeek,
+      nextWeek: predictedNextWeek,
     },
     pipeline,
     cityWins: getCityWins(leads),

@@ -68,6 +68,9 @@ test("calculates weekly outcomes, pipeline, city wins, and historical forecasts"
     winRateDelta: -100,
     lossRateDelta: 100,
   });
+  assert.equal(result.trendProjection.elapsedFraction, 0.7143);
+  assert.deepEqual(result.trendProjection.projectedCurrentWeek, { won: 0, lost: 1.4 });
+  assert.deepEqual(result.trendProjection.nextWeek, { won: 0, lost: 2.8 });
   assert.deepEqual(result.pipeline, { New: 1, Contacted: 0, Meeting: 0 });
   assert.deepEqual(result.cityWins, [{ city: "London", won: 1 }]);
   assert.equal(result.forecast.leads[0].company, "Active Co");
