@@ -3323,6 +3323,95 @@ button {
   }
 }
 
+.analytics-chart-card {
+  min-width: 0;
+}
+
+.analytics-chart-legend {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 14px;
+  color: #687267;
+  font-size: 11px;
+}
+
+.analytics-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.analytics-chart-swatch {
+  width: 9px;
+  height: 9px;
+  display: inline-block;
+  border-radius: 2px;
+}
+
+.analytics-won-swatch,
+.analytics-won-bar {
+  fill: #769365;
+  background: #769365;
+}
+
+.analytics-lost-swatch,
+.analytics-lost-bar {
+  fill: #c17a6e;
+  background: #c17a6e;
+}
+
+.analytics-chart-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.analytics-chart-svg {
+  display: block;
+  width: 100%;
+  min-width: 620px;
+  height: auto;
+}
+
+.analytics-chart-gridline {
+  stroke: #e9ede6;
+  stroke-width: 1;
+}
+
+.analytics-chart-tick,
+.analytics-chart-label {
+  fill: #727c71;
+  font-family: inherit;
+  font-size: 11px;
+}
+
+.analytics-chart-value {
+  fill: #424e43;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.analytics-chart-forecast-bar {
+  fill-opacity: 0.55;
+  stroke: currentColor;
+  stroke-dasharray: 4 3;
+  stroke-width: 1.5;
+}
+
+.analytics-won-bar.analytics-chart-forecast-bar {
+  color: #769365;
+}
+
+.analytics-lost-bar.analytics-chart-forecast-bar {
+  color: #c17a6e;
+}
+
+.analytics-chart-note {
+  margin: 8px 0 0;
+  color: #858d83;
+  font-size: 10px;
+}
+
 .analytics-view {
   display: grid;
   gap: 18px;

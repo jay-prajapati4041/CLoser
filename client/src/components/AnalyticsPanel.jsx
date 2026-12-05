@@ -66,6 +66,105 @@ function LeadOdds({ lead }) {
   )
 }
 
+function WeeklyOutcomesChart({ data }) {
+  const series = [
+    { label: 'Week before last', metrics: data.weeks.beforePrevious },
+    { label: 'Last week', metrics: data.weeks.previous },
+    { label: 'This week', metrics: data.weeks.current },
+    {
+      label: 'Next week forecast',
+      metrics: {
+        won: data.forecast.expectedWon,
+        lost: data.forecast.expectedLost,
+      },
+      forecast: true,
+    },
+  ]
+  const chart = { width: 720, height: 270, left: 48, right: 16, top: 18, bottom: 220 }
+  const plotWidth = chart.width - chart.left - chart.right
+  const plotHeight = chart.bottom - chart.top
+  const maxValue = Math.max(1, ...series.flatMap(({ metrics }) => [metrics.won, metrics.lost]))
+  const axisMax = Math.max(1, Math.ceil(maxValue))
+  const ticks = Array.from({ length: 5 }, (_, index) => (axisMax * index) / 4)
+  const groupWidth = plotWidth / series.length
+  const barWidth = 34
+  const barGap = 9
+
+  return (
+    <section className="analytics-card analytics-chart-card">
+      <header className="analytics-card-heading">
+        <div>
+          <h2>Won and lost by week</h2>
+          <p>Closed outcomes, with the current pipeline forecast for next week</p>
+        </div>
+        <div className="analytics-chart-legend" aria-hidden="true">
+          <span><i className="analytics-chart-swatch analytics-won-swatch" />Won</span>
+          <span><i className="analytics-chart-swatch analytics-lost-swatch" />Lost</span>
+        </div>
+      </header>
+      <div className="analytics-chart-scroll">
+        <svg
+          className="analytics-chart-svg"
+          viewBox={`0 0 ${chart.width} ${chart.height}`}
+          role="img"
+          aria-labelledby="analytics-chart-title analytics-chart-description"
+        >
+          <title id="analytics-chart-title">Won and lost deals by week</title>
+          <desc id="analytics-chart-description">
+            Weekly Won and Lost totals for the week before last, last week, and this week, followed by expected outcomes for next week.
+          </desc>
+          {ticks.map((tick) => {
+            const y = chart.bottom - (tick / axisMax) * plotHeight
+            return (
+              <g key={tick}>
+                <line className="analytics-chart-gridline" x1={chart.left} y1={y} x2={chart.width - chart.right} y2={y} />
+                <text className="analytics-chart-tick" x={chart.left - 10} y={y + 4} textAnchor="end">
+                  {formatExpected(tick)}
+                </text>
+              </g>
+            )
+          })}
+          {series.map((item, index) => {
+            const center = chart.left + groupWidth * (index + 0.5)
+            const values = [
+              { key: 'won', value: item.metrics.won, color: 'analytics-won-bar' },
+              { key: 'lost', value: item.metrics.lost, color: 'analytics-lost-bar' },
+            ]
+            return (
+              <g key={item.label}>
+                {values.map((entry, valueIndex) => {
+                  const height = (entry.value / axisMax) * plotHeight
+                  const x = center - barWidth - barGap / 2 + valueIndex * (barWidth + barGap)
+                  const y = chart.bottom - height
+                  return (
+                    <g key={entry.key}>
+                      <rect
+                        className={`analytics-chart-bar ${entry.color}${item.forecast ? ' analytics-chart-forecast-bar' : ''}`}
+                        x={x}
+                        y={y}
+                        width={barWidth}
+                        height={height}
+                        rx="4"
+                      />
+                      <text className="analytics-chart-value" x={x + barWidth / 2} y={Math.max(chart.top - 2, y - 7)} textAnchor="middle">
+                        {formatExpected(entry.value)}
+                      </text>
+                    </g>
+                  )
+                })}
+                <text className="analytics-chart-label" x={center} y={chart.bottom + 27} textAnchor="middle">
+                  {item.label}
+                </text>
+              </g>
+            )
+          })}
+        </svg>
+      </div>
+      <p className="analytics-chart-note">Dashed bars indicate forecast estimates, not closed deals.</p>
+    </section>
+  )
+}
+
 export default function AnalyticsPanel({ data, periods, isLoading, error, onRetry }) {
   if (isLoading) {
     return <div className="analytics-message" role="status">Loading sales analytics…</div>
@@ -94,6 +193,8 @@ export default function AnalyticsPanel({ data, periods, isLoading, error, onRetr
 
   return (
     <section className="analytics-view" aria-label="Sales analytics">
+      <WeeklyOutcomesChart data={data} />
+
       <div className="analytics-week-grid">
         <WeekMetrics
           title="Last week"
